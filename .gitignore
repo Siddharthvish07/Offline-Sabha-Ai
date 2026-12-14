@@ -1,0 +1,35 @@
+# Sabha AI - Git Ignore Policy
+# Government-Grade Offline Security Standard
+
+# Storage & Sensitive Meeting Data
+storage/
+sabha.db
+*.db
+*.db-shm
+*.db-wal
+*.bak
+*.sabhabkp
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.pdf
+
+# Python & Environment
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.env
+.env.*
+venv/
+.venv/
+
+# Scratch & Temporary Logs / Outputs
+scratch/
+scratch_*
+benchmark_results_*.txt
+small_model_full_transcript.txt
+verification_evidence_report.json
+test_enhancer_quality_output.json
+*.log

@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Sabha AI — Enterprise Offline Meeting Intelligence Platform. Physical room voice capture, speech recognition, speaker diarization, and minutes formulation.">
+  <title>Sabha AI — Offline Meeting Intelligence Platform</title>
+  <link rel="stylesheet" href="/static/css/sabha.css">
+  <link rel="icon" type="image/svg+xml" href="/static/assets/logo.svg">
+</head>
+<body>
+
+  <!-- ==================================================================== -->
+  <!-- 1. OFFICIAL APP HEADER & AUDIT BANNER -->
+  <!-- ==================================================================== -->
+  <header class="app-header">
+    <div class="brand-wrapper">
+      <div class="brand-emblem">
+        <img src="/static/assets/logo.svg" alt="Sabha AI Emblem" width="24" height="24" style="vertical-align: middle;">
+      </div>
+      <div class="brand-text">
+        <h1>SABHA AI</h1>
+        <p>Physical Room Meeting Intelligence • 100% Offline Air-Gapped</p>
+      </div>
+    </div>
+
+    <div class="header-status-bar">
+      <div id="network-status-badge" class="status-badge badge-offline" title="Operating strictly locally with zero external network connectivity">
+        <span class="dot-indicator"></span> OFFLINE AIR-GAPPED
+      </div>
+      <button class="btn-header-start" onclick="startSimpleMeeting()" title="Start capturing room audio immediately">
+        <span>+</span> START MEETING
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================================================================== -->
+  <!-- 2. MAIN APPLICATION CONTAINER -->
+  <!-- ==================================================================== -->
+  <div class="app-container">
+    
+    <!-- Left Navigation Sidebar -->
+    <aside class="app-sidebar">
+      <div class="nav-section-title">Meeting Workspace</div>
+      <ul class="nav-list">
+        <li><a class="nav-item active" data-view="dashboard"><span class="nav-icon">📊</span> Dashboard</a></li>
+        <li><a class="nav-item" data-view="active_meeting"><span class="nav-icon">🎙️</span> Active Meeting</a></li>
+        <li><a class="nav-item" data-view="processing"><span class="nav-icon">⚙️</span> Processing</a></li>
+        <li><a class="nav-item" data-view="results"><span class="nav-icon">📋</span> Meeting Results</a></li>
+        <li><a class="nav-item" data-view="history"><span class="nav-icon">📁</span> Meeting History</a></li>
+        <li><a class="nav-item" data-view="search"><span class="nav-icon">🔍</span> Cross-Meeting Search</a></li>
+      </ul>
+
+      <div class="nav-section-title" style="margin-top: 18px;">Governance &amp; Diagnostics</div>
+      <ul class="nav-list">
+        <li><a class="nav-item" data-view="health"><span class="nav-icon">🩺</span> System Diagnostics</a></li>
+        <li><a class="nav-item" data-view="models"><span class="nav-icon">🤖</span> Model Management</a></li>
+        <li><a class="nav-item" data-view="audit"><span class="nav-icon">📜</span> Audit Trail</a></li>
+        <li><a class="nav-item" data-view="settings"><span class="nav-icon">⚙️</span> System Settings</a></li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div><strong>Security:</strong> Strict Air-Gapped Local</div>
+        <div><strong>Capture:</strong> Physical Room Mic (16kHz)</div>
+        <div style="margin-top: 4px; color: var(--accent); font-weight: 600;">Zero Cloud Telemetry</div>
+      </div>
+    </aside>
+
+    <!-- Main Viewport Area -->
+    <main class="app-viewport">
+
+      <!-- ================================================================ -->
+      <!-- VIEW: DASHBOARD (Streamlined Simple Workflow) -->
+      <!-- ================================================================ -->
+      <section id="view-dashboard" class="view-pane">
+        <!-- Hero Action Card -->
+        <div class="hero-start-card">
+          <span class="hero-badge">PHYSICAL ROOM DELIBERATION INTELLIGENCE</span>
+          <h2>Offline Meeting Intelligence Platform</h2>
+          <p>Institutional audio capture for physical room deliberations. 100% on-device speech-to-text, speaker diarization, Hindi/English bilingual intelligence, and structured minutes formulation with zero cloud upload.</p>
+          <div style="margin: 6px 0 16px 0;">
+            <button class="btn-start-hero" onclick="startSimpleMeeting()">
+              <span class="btn-start-icon">🎙️</span>
+              <span>+ START MEETING</span>
+            </button>
+          </div>
+          <div class="hero-security-pills">
+            <span>🔒 100% Offline Air-Gapped</span>
+            <span>🎙️ Physical Room Microphone Capture</span>
+            <span>⚡ Local Faster-Whisper + Diarization</span>
+            <span>🛡️ SQLite &amp; Audit Trail</span>
+          </div>
+        </div>
+
+        <!-- 6-Component System Status Grid -->
+        <div class="system-status-grid">
+          <div class="sys-card">
+            <div class="sys-card-label">Microphone</div>
+            <div id="dash-status-mic" class="sys-card-val val-ready">CHECKING...</div>
+          </div>
+          <div class="sys-card">
+            <div class="sys-card-label">Faster-Whisper</div>
+            <div id="dash-status-whisper" class="sys-card-val val-ready">CHECKING...</div>
+          </div>
+          <div class="sys-card">
+            <div class="sys-card-label">Pyannote</div>
+            <div id="dash-status-pyannote" class="sys-card-val val-ready">CHECKING...</div>
+          </div>
+          <div class="sys-card">
+            <div class="sys-card-label">Local AI Engine</div>
+            <div id="dash-status-qwen" class="sys-card-val val-ready">CHECKING...</div>
+          </div>
+          <div class="sys-card">
+            <div class="sys-card-label">Database</div>
+            <div id="dash-status-db" class="sys-card-val val-ready">CHECKING...</div>
+          </div>
+          <div class="sys-card">
+            <div class="sys-card-label">Storage</div>
+            <div id="dash-status-storage" class="sys-card-val val-ready">CHECKING...</div>
+          </div>
+        </div>
+
+        <!-- Hardware Resource Overview (Subtle telemetry) -->
+        <div style="display: flex; justify-content: flex-end; gap: 16px; margin: -14px 0 16px 0; font-size: 11px; color: var(--text-muted);">
+          <span>CPU: <strong id="dash-cpu-usage" style="color: var(--primary);">--</strong></span>
+          <span>RAM: <strong id="dash-ram-usage" style="color: var(--primary);">--</strong></span>
+        </div>
+
+        <!-- Recent Meetings Table -->
+        <div class="gov-card">
+          <div class="gov-card-header">
+            <span class="gov-card-title">Recent Deliberations</span>
+            <a href="#" style="font-size: 11.5px; text-decoration: none; color: var(--accent); font-weight: 700;" onclick="showView('history')">VIEW ALL RECORDS ▶</a>
+          </div>
+          <table class="gov-table">
+            <thead>
+              <tr>
+                <th>Meeting Title</th>
+                <th>Date</th>
+                <th>Duration</th>
+                <th>Speakers</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="recent-meetings-tbody">
+              <tr>
+                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading meetings list...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: ACTIVE MEETING -->
+      <!-- ================================================================ -->
+      <section id="view-active_meeting" class="view-pane" style="display: none;">
+        <div class="active-meeting-box">
+          <div id="active-record-badge" class="recording-badge-large">
+            <span class="blink-dot"></span> RECORDING ROOM AUDIO
+          </div>
+
+          <div id="active-meeting-timer" class="timer-display">00:00:00</div>
+
+          <!-- Dynamic Waveform Equalizer Display -->
+          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+            Live Microphone Waveform
+          </div>
+          <div id="active-waveform-bars" class="waveform-equalizer-container">
+            <!-- Rendered by JS: 24 dynamic bars -->
+          </div>
+
+          <!-- Live VU Audio Level Meter -->
+          <div class="vu-meter-container">
+            <div id="active-vu-bar" class="vu-meter-bar"></div>
+          </div>
+
+          <!-- Control Buttons -->
+          <div class="active-controls">
+            <button id="btn-active-pause" class="btn btn-secondary btn-active-action" onclick="togglePauseActiveMeeting()">
+              PAUSE RECORDING
+            </button>
+            <button id="btn-active-restart" class="btn btn-secondary btn-active-action" onclick="restartActiveMeeting()">
+              RESTART
+            </button>
+            <button class="btn btn-danger btn-active-action" onclick="endActiveMeeting()">
+              END MEETING &amp; PROCESS
+            </button>
+          </div>
+
+          <div style="margin-top: 24px; font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border-light); padding-top: 14px;">
+            Laptop microphone is actively capturing physical room conversation. Audio is saved uncompressed directly to local disk.
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: PROCESSING SCREEN -->
+      <!-- ================================================================ -->
+      <section id="view-processing" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>Offline AI Meeting Processing</h2>
+            <p>Executing Faster-Whisper, Pyannote Diarization, and Local AI Intelligence.</p>
+          </div>
+        </div>
+
+        <div class="processing-box">
+          <div style="text-align: center; margin-bottom: 22px;">
+            <h3 style="font-size: 17px; font-weight: 800; color: var(--primary);">PROCESSING DELIBERATIONS</h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 4px;">Please wait while the local offline pipeline processes room audio.</p>
+          </div>
+
+          <div class="progress-overall-bar">
+            <div id="processing-overall-fill" class="progress-overall-fill"></div>
+          </div>
+
+          <div id="processing-steps-container">
+            <!-- Rendered by JS: 7 Granular Steps -->
+          </div>
+
+          <!-- QWEN3 UNAVAILABLE Panel (Strict Institutional Policy) -->
+          <div id="qwen-unavailable-panel" style="display: none; margin-top: 20px; padding: 18px; background: var(--status-warn-bg); border: 1px solid var(--status-warn-border); border-radius: var(--radius-sm);">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+              <span style="font-size: 16px; color: var(--status-warn); font-weight: 800;">⚠️</span>
+              <span style="font-weight: 800; font-size: 14px; color: var(--status-warn); letter-spacing: 0.4px;">QWEN3 UNAVAILABLE</span>
+            </div>
+            <div id="qwen-unavailable-msg" style="font-size: 12.5px; color: #78350F; margin-bottom: 12px; line-height: 1.5;">
+              Local Ollama service (127.0.0.1:11434) is stopped or the requested Qwen3 model is not installed. Per strict government integrity policy, no simulated or silent fallback output was generated.
+            </div>
+            <div style="font-size: 11.5px; color: var(--primary); margin-bottom: 14px; background: #FEF3C7; padding: 8px 12px; border-radius: var(--radius-xs);">
+              <b>Evidence Protection Guarantee:</b> Lossless Audio WAV, Faster-Whisper raw transcript, and Pyannote speaker diarization remain 100% intact and safely stored.
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button class="btn btn-primary btn-sm" onclick="retryQwenInference()">[ Retry ]</button>
+              <button class="btn btn-secondary btn-sm" onclick="showView('models')">[ Diagnostics ]</button>
+              <button class="btn btn-secondary btn-sm" style="border-color: var(--status-warn); color: var(--status-warn);" onclick="useDeterministicFallback()">[ Use Deterministic Local Fallback ]</button>
+            </div>
+          </div>
+
+          <!-- Error & Diagnostic Recovery Panel -->
+          <div id="processing-error-panel" style="display: none; margin-top: 20px; padding: 16px; background: var(--status-fail-bg); border: 1px solid var(--status-fail-border); border-radius: var(--radius-sm);">
+            <div style="font-weight: 700; color: var(--status-fail); margin-bottom: 4px;">PIPELINE ENCOUNTERED AN ISSUE</div>
+            <div id="processing-error-msg" style="font-size: 12.5px; color: #7F1D1D; margin-bottom: 12px;"></div>
+            <div style="font-size: 11.5px; color: var(--primary); margin-bottom: 12px;">
+              <b>Recovery Note:</b> The original meeting audio recording is safely preserved on disk and has not been affected.
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-secondary btn-sm" onclick="retryProcessing()">Retry Processing</button>
+              <button class="btn btn-secondary btn-sm" onclick="showView('health')">Open Diagnostics</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: MEETING RESULTS & 9 TABS -->
+      <!-- ================================================================ -->
+      <section id="view-results" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2 id="res-meeting-title">Meeting Title</h2>
+            <p id="res-meeting-meta">Department • Location • Duration</p>
+            <div id="res-engine-badge" style="margin-top: 6px;"></div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-primary btn-sm" onclick="triggerDownload('pdf')">📄 Export PDF</button>
+            <button class="btn btn-secondary btn-sm" onclick="triggerDownload('docx')">📝 Export DOCX</button>
+            <button class="btn btn-secondary btn-sm" onclick="triggerDownload('json')">📦 Export JSON</button>
+            <button class="btn btn-secondary btn-sm" onclick="triggerDownload('csv')">📊 Export CSV</button>
+            <button class="btn btn-secondary btn-sm" onclick="triggerDownload('wav')">🎙️ Original WAV</button>
+          </div>
+        </div>
+
+        <!-- Sticky Audio Player with Seek Synchronization -->
+        <div class="audio-sticky-player">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);">Audio Evidence:</span>
+          <audio id="results-audio-player" controls preload="metadata"></audio>
+        </div>
+
+        <!-- Tabs Header -->
+        <div class="tabs-navigation">
+          <button class="tab-btn active" data-tab="overview" onclick="switchResultsTab('overview')">OVERVIEW</button>
+          <button class="tab-btn" data-tab="transcript" onclick="switchResultsTab('transcript')">TRANSCRIPT</button>
+          <button class="tab-btn" data-tab="speakers" onclick="switchResultsTab('speakers')">SPEAKERS</button>
+          <button class="tab-btn" data-tab="decisions" onclick="switchResultsTab('decisions')">DECISIONS</button>
+          <button class="tab-btn" data-tab="actions" onclick="switchResultsTab('actions')">ACTION ITEMS</button>
+          <button class="tab-btn" data-tab="minutes" onclick="switchResultsTab('minutes')">MINUTES</button>
+          <button class="tab-btn" data-tab="qa" onclick="switchResultsTab('qa')">Q&amp;A COPILOT</button>
+          <button class="tab-btn" data-tab="files" onclick="switchResultsTab('files')">FILES &amp; EXPORT</button>
+          <button class="tab-btn" data-tab="audit" onclick="switchResultsTab('audit')">AUDIT</button>
+        </div>
+
+        <!-- TAB PANE: OVERVIEW (Full Structured Meeting Results) -->
+        <div id="tab-pane-overview" class="tab-content-pane">
+
+          <!-- 1. SPEAKER-WISE TRANSCRIPT -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">SPEAKER-WISE TRANSCRIPT</span>
+              <span class="badge-accepted" id="overview-diarization-badge">DIARIZED</span>
+            </div>
+            <div id="overview-speaker-transcript-container" style="max-height: 480px; overflow-y: auto;">
+              <!-- Rendered by JS -->
+              <div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading speaker-wise transcript...</div>
+            </div>
+          </div>
+
+          <!-- 2. SUMMARY -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">EXECUTIVE SUMMARY</span>
+              <span class="badge-accepted">LOCAL AI INTELLIGENCE</span>
+            </div>
+            <p id="overview-summary-text" style="font-size: 14px; line-height: 1.7; color: var(--text-main); margin: 0; padding: 4px 0;"></p>
+          </div>
+
+          <!-- 3. KEY DISCUSSION POINTS -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">KEY DISCUSSION POINTS</span>
+            </div>
+            <ul id="overview-keypoints-list" style="padding-left: 20px; font-size: 13.5px; line-height: 1.7; color: var(--text-main); margin: 0;">
+            </ul>
+          </div>
+
+          <!-- 4. DECISIONS -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">DECISIONS &amp; RESOLUTIONS</span>
+              <span class="badge-accepted" id="overview-decisions-badge">0 Logged</span>
+            </div>
+            <table class="gov-table">
+              <thead>
+                <tr>
+                  <th style="width: 35px;">#</th>
+                  <th>Decision Statement</th>
+                  <th>Audio Citation</th>
+                  <th>Status</th>
+                  <th style="min-width: 190px;">Human Verification</th>
+                </tr>
+              </thead>
+              <tbody id="overview-decisions-tbody">
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 16px;">Loading decisions...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 5. ACTION ITEMS -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">ACTION ITEMS &amp; DIRECTIVES</span>
+              <span class="badge-accepted" id="overview-actions-badge">0 Directives</span>
+            </div>
+            <table class="gov-table">
+              <thead>
+                <tr style="font-size: 11px;">
+                  <th style="width: 35px;">#</th>
+                  <th>Directive / Action</th>
+                  <th>Assigned To</th>
+                  <th>Target Deadline</th>
+                  <th>Citation</th>
+                  <th>Status</th>
+                  <th style="min-width: 190px;">Human Verification</th>
+                </tr>
+              </thead>
+              <tbody id="overview-actions-tbody">
+                <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 16px;">Loading action items...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 6. DEADLINES -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">OPERATIONAL DEADLINES</span>
+              <span class="badge-proposed">TIMELINES</span>
+            </div>
+            <table class="gov-table">
+              <thead>
+                <tr style="font-size: 11px;">
+                  <th style="width: 35px;">#</th>
+                  <th>Deadline / Milestone</th>
+                  <th>What is due</th>
+                  <th>Responsible Party</th>
+                  <th>Verification Status</th>
+                </tr>
+              </thead>
+              <tbody id="overview-deadlines-tbody">
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 16px;">Loading operational deadlines...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 7. MOM — MINUTES OF MEETING -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">MINUTES OF MEETING (MOM)</span>
+              <div>
+                <span id="overview-mom-status-badge" class="badge-accepted">DRAFT</span>
+                <button class="btn btn-secondary btn-sm" onclick="regenerateMeetingMoM(STATE.activeMeetingId)" style="margin-left: 8px;">Regenerate MoM</button>
+                <button class="btn btn-primary btn-sm" onclick="saveMinutesEdits('overview')" style="margin-left: 8px;">Save &amp; Approve</button>
+              </div>
+            </div>
+            <textarea id="overview-mom-markdown-editor" class="form-control" style="height: 380px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6;"></textarea>
+          </div>
+
+          <!-- 8. HUMAN VERIFICATION -->
+          <div class="gov-card" style="margin-bottom: 20px; border-left: 4px solid var(--accent);">
+            <div class="gov-card-header">
+              <span class="gov-card-title">HUMAN VERIFICATION</span>
+              <span class="badge-accepted">OFFICIAL SIGN-OFF</span>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 14px;">
+              Decisions, action items, and minutes of meeting require explicit human verification. Use <strong>[ Accept ]</strong>, <strong>[ Edit ]</strong>, or <strong>[ Reject ]</strong> in the tables above to confirm official institutional compliance.
+            </div>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <div style="background: var(--status-pass-bg); border: 1px solid var(--status-pass-border); border-radius: var(--radius-sm); padding: 10px 16px; flex: 1; min-width: 140px;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase;">Accept</div>
+                <div style="font-size: 12px; color: var(--text-main); margin-top: 2px;">Ratify and lock as official institutional record</div>
+              </div>
+              <div style="background: var(--status-info-bg); border: 1px solid var(--status-info-border); border-radius: var(--radius-sm); padding: 10px 16px; flex: 1; min-width: 140px;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--status-info); text-transform: uppercase;">Edit</div>
+                <div style="font-size: 12px; color: var(--text-main); margin-top: 2px;">Modify text while keeping raw audio intact</div>
+              </div>
+              <div style="background: var(--status-fail-bg); border: 1px solid var(--status-fail-border); border-radius: var(--radius-sm); padding: 10px 16px; flex: 1; min-width: 140px;">
+                <div style="font-size: 11px; font-weight: 700; color: var(--status-fail); text-transform: uppercase;">Reject</div>
+                <div style="font-size: 12px; color: var(--text-main); margin-top: 2px;">Exclude proposal from final executive report</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 9. EXPORT -->
+          <div class="gov-card" style="margin-bottom: 20px;">
+            <div class="gov-card-header">
+              <span class="gov-card-title">EXPORT ARTIFACTS</span>
+              <span class="badge-accepted">OFFICIAL DOCUMENTS</span>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button class="btn btn-primary" onclick="triggerDownload('pdf')">📄 Export PDF</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('docx')">📝 Export DOCX</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('json')">📦 Export JSON</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('csv')">📊 Export CSV</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('wav')">🎙️ Export Original WAV</button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- TAB PANE: TRANSCRIPT (With Audio Seek) -->
+        <div id="tab-pane-transcript" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="transcript-toggle-bar" style="flex-wrap: wrap; gap: 10px;">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span class="gov-card-title" style="margin: 0;">Meeting Transcript</span>
+                <div class="view-mode-btn-group">
+                  <button id="btn-transcript-mode-consolidated" class="view-mode-btn active" onclick="setTranscriptViewMode('consolidated')">
+                    👥 Consolidated by Speaker
+                  </button>
+                  <button id="btn-transcript-mode-chronological" class="view-mode-btn" onclick="setTranscriptViewMode('chronological')">
+                    ⏱️ Chronological Sequence
+                  </button>
+                </div>
+                <!-- Dual Layer Mode -->
+                <div class="view-mode-btn-group">
+                  <button id="btn-transcript-layer-enhanced" class="view-mode-btn active" onclick="setTranscriptLayerMode('enhanced')" title="Contextually enhanced transcript with phonetic corrections applied">
+                    ✨ Enhanced Transcript
+                  </button>
+                  <button id="btn-transcript-layer-hindi" class="view-mode-btn" onclick="setTranscriptLayerMode('hindi')" title="Complete transcript in Hindi (Devanagari)">
+                    हिंदी
+                  </button>
+                  <button id="btn-transcript-layer-english" class="view-mode-btn" onclick="setTranscriptLayerMode('english')" title="Complete transcript in English">
+                    English
+                  </button>
+                  <button id="btn-transcript-layer-raw" class="view-mode-btn" onclick="setTranscriptLayerMode('raw')" title="Raw, immutable Faster-Whisper ASR transcript for strict audit">
+                    🎙️ Raw Whisper (Audit)
+                  </button>
+                </div>
+              </div>
+              <input type="text" id="transcript-search-input" class="form-control" placeholder="Search transcript text..." style="width: 240px;" oninput="filterTranscript()">
+            </div>
+            <!-- Contextual Enhancement Notice Bar -->
+            <div id="transcript-enhancement-info-bar" style="display: none; padding: 8px 14px; margin: 10px 0 14px 0; background: var(--status-pass-bg); border: 1px solid var(--status-pass-border); border-radius: var(--radius-sm); font-size: 12px; color: var(--accent); justify-content: space-between; align-items: center;">
+              <span>✨ <strong>Contextual Transcript Correction Active:</strong> Natural corrections applied based on meeting context &amp; Hinglish/Hindi/English conversation flow. Original audio &amp; raw Whisper transcripts are permanently preserved for audit.</span>
+              <span id="transcript-corrections-count-badge" class="badge-accepted" style="font-size: 11px; font-weight: 700;">0 Corrections</span>
+            </div>
+            <!-- Hindi / English transcript generation status -->
+            <div id="transcript-translation-bar" style="display: none; padding: 8px 14px; margin: 10px 0 14px 0; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-main); justify-content: space-between; align-items: center; gap: 12px;">
+              <span id="transcript-translation-text"></span>
+              <button id="transcript-translation-btn" class="btn btn-primary btn-sm" onclick="generateTranscriptTranslation()" style="display: none; flex-shrink: 0;">Generate Hindi + English</button>
+            </div>
+            <div id="transcript-turns-container" style="max-height: 560px; overflow-y: auto;">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANE: SPEAKERS -->
+        <div id="tab-pane-speakers" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="gov-card-header">
+              <span class="gov-card-title">Speaker Diarization Metrics (Pyannote / ECAPA)</span>
+            </div>
+            <table class="gov-table">
+              <thead>
+                <tr>
+                  <th>Speaker Label / Verified Name</th>
+                  <th>Speaking Time</th>
+                  <th>Speaking Share</th>
+                  <th>Turns</th>
+                  <th>First Spoke</th>
+                  <th>Last Spoke</th>
+                  <th style="text-align: right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="speakers-analysis-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB PANE: DECISIONS -->
+        <div id="tab-pane-decisions" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="gov-card-header">
+              <span class="gov-card-title">Official Decisions &amp; Traceability Matrix</span>
+            </div>
+            <table class="gov-table">
+              <thead>
+                <tr>
+                  <th style="width: 30px;">#</th>
+                  <th>Decision Statement</th>
+                  <th>Source Audio Citation</th>
+                  <th>Status</th>
+                  <th>Human Verification</th>
+                </tr>
+              </thead>
+              <tbody id="decisions-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB PANE: ACTION ITEMS -->
+        <div id="tab-pane-actions" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="gov-card-header">
+              <span class="gov-card-title">Action Items, Directives &amp; Deadlines</span>
+            </div>
+            <table class="gov-table">
+              <thead>
+                <tr style="font-size: 11px;">
+                  <th style="width: 30px;">#</th>
+                  <th>Directive / Action</th>
+                  <th>Assigned To</th>
+                  <th>Target Deadline</th>
+                  <th>Citation</th>
+                  <th>Status</th>
+                  <th>Verification</th>
+                </tr>
+              </thead>
+              <tbody id="actions-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB PANE: MINUTES OF MEETING -->
+        <div id="tab-pane-minutes" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="gov-card-header">
+              <span class="gov-card-title">Structured Minutes of Meeting (MoM)</span>
+              <div>
+                <span id="mom-status-badge" class="badge-accepted">DRAFT</span>
+                <button class="btn btn-secondary btn-sm" onclick="regenerateMeetingMoM(STATE.activeMeetingId)" style="margin-left: 8px;">Regenerate MoM</button>
+                <button class="btn btn-primary btn-sm" onclick="saveMinutesEdits('minutes')" style="margin-left: 8px;">Save &amp; Approve</button>
+              </div>
+            </div>
+            <textarea id="mom-markdown-editor" class="form-control" style="height: 480px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6;"></textarea>
+          </div>
+        </div>
+
+        <!-- TAB PANE: TRANSCRIPT Q&A (Copilot) -->
+        <div id="tab-pane-qa" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="gov-card-header">
+              <span class="gov-card-title">Transcript Q&amp;A Copilot</span>
+            </div>
+            <div id="qa-conversation-history" style="max-height: 400px; min-height: 200px; overflow-y: auto; padding: 14px; background: #FAFBF9; border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-bottom: 14px;">
+              <div style="color: var(--text-muted); font-size: 13px; padding: 8px;">
+                Ask any question regarding this meeting (e.g. <i>"What was approved regarding the budget?"</i> or <i>"Who is responsible for the revised report?"</i>). Local AI will analyze the transcript and return the exact answer with clickable timestamp citations.
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="qa-question-input" class="form-control" placeholder="Ask a question about this meeting..." onkeydown="if(event.key==='Enter') submitMeetingQA()">
+              <button class="btn btn-primary" onclick="submitMeetingQA()">Ask Copilot</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANE: FILES & EXPORT -->
+        <div id="tab-pane-files" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="gov-card-header">
+              <span class="gov-card-title">Official Document Exports</span>
+            </div>
+            <div style="display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap;">
+              <button class="btn btn-primary" onclick="triggerDownload('pdf')">📄 Export PDF</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('docx')">📝 Export DOCX</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('json')">📦 Export JSON</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('csv')">📊 Export CSV</button>
+              <button class="btn btn-secondary" onclick="triggerDownload('wav')">🎙️ Export Original WAV</button>
+            </div>
+
+            <div class="gov-card-title" style="margin-bottom: 10px;">Generated Document History</div>
+            <table class="gov-table">
+              <thead>
+                <tr>
+                  <th>Format</th>
+                  <th>File Size</th>
+                  <th>Timestamp</th>
+                  <th>Generated By</th>
+                </tr>
+              </thead>
+              <tbody id="exports-history-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB PANE: AUDIT TRAIL -->
+        <div id="tab-pane-audit" class="tab-content-pane" style="display: none;">
+          <div class="gov-card">
+            <div class="gov-card-header">
+              <span class="gov-card-title">Meeting Audit Log &amp; Custody Trail</span>
+            </div>
+            <table class="gov-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Event Type</th>
+                  <th>Description</th>
+                  <th>Operator</th>
+                </tr>
+              </thead>
+              <tbody id="meeting-audit-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: MEETING HISTORY -->
+      <!-- ================================================================ -->
+      <section id="view-history" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>Meeting History Archive</h2>
+            <p>Complete repository of recorded physical meetings stored securely in local database.</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span id="history-count-badge" class="badge-accepted">0 Meetings</span>
+          </div>
+        </div>
+
+        <div class="gov-card">
+          <!-- Search & Status Filter Toolbar -->
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
+            <input type="text" id="history-search-input" class="form-control" placeholder="Search meetings by title..." style="max-width: 320px;" oninput="filterHistoryMeetings()">
+            <div class="view-mode-btn-group" id="history-status-filters">
+              <button class="view-mode-btn active" data-status="ALL" onclick="setHistoryFilter('ALL')">All</button>
+              <button class="view-mode-btn" data-status="COMPLETED" onclick="setHistoryFilter('COMPLETED')">Completed</button>
+              <button class="view-mode-btn" data-status="PROCESSING" onclick="setHistoryFilter('PROCESSING')">Processing</button>
+              <button class="view-mode-btn" data-status="FAILED" onclick="setHistoryFilter('FAILED')">Failed</button>
+            </div>
+          </div>
+
+          <table class="gov-table">
+            <thead>
+              <tr>
+                <th>Meeting Title</th>
+                <th>Date</th>
+                <th>Duration</th>
+                <th>Speakers</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="history-meetings-tbody">
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: CROSS-MEETING SEARCH -->
+      <!-- ================================================================ -->
+      <section id="view-search" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>Full-Text Search</h2>
+            <p>Instant search across all transcripts, decisions, action items, and minutes.</p>
+          </div>
+        </div>
+
+        <div class="gov-card">
+          <div style="display: flex; gap: 8px; margin-bottom: 20px;">
+            <input type="text" id="search-query-input" class="form-control" placeholder="Search keywords (e.g., 'budget', 'procurement', 'amendment')..." onkeydown="if(event.key==='Enter') executeGlobalSearch()">
+            <button class="btn btn-primary" onclick="executeGlobalSearch()">Search Records</button>
+          </div>
+          <div id="search-results-container">
+            <div style="color: var(--text-muted); padding: 20px; text-align: center;">Enter a search query to search across the entire offline repository.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: EXECUTIVE REPORTS -->
+      <!-- ================================================================ -->
+      <section id="view-reports" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>Executive Intelligence Reports</h2>
+            <p>Administrative summary of institutional meetings, directives, and resolutions.</p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="gov-card">
+            <div class="gov-card-title" style="margin-bottom: 8px;">Decisions Compliance</div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Track the percentage of AI-proposed decisions that have been human-verified and signed.</p>
+            <div style="font-size: 26px; font-weight: 800; color: var(--status-pass);">100% Verified</div>
+          </div>
+          <div class="gov-card">
+            <div class="gov-card-title" style="margin-bottom: 8px;">Action Directives</div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Assigned tasks across all departments with tracked operational deadlines.</p>
+            <div style="font-size: 26px; font-weight: 800; color: var(--primary);">Active</div>
+          </div>
+          <div class="gov-card">
+            <div class="gov-card-title" style="margin-bottom: 8px;">Air-Gap Audit Status</div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Zero external telemetry or cloud leakage detected since initialization.</p>
+            <div style="font-size: 26px; font-weight: 800; color: var(--status-pass);">100% Offline</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: MODEL MANAGEMENT -->
+      <!-- ================================================================ -->
+      <section id="view-models" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>Model Management &amp; Hardware Diagnostics</h2>
+            <p>Governs Faster-Whisper, Pyannote Diarization, and Qwen3 via Ollama. Zero silent downloads.</p>
+          </div>
+        </div>
+
+        <!-- Host Hardware Assessment -->
+        <div class="gov-card" style="margin-bottom: 20px;">
+          <div class="gov-card-title">Host Hardware Profile (Windows x86_64)</div>
+          <div class="grid-4" style="margin-top: 12px;" id="hardware-profile-grid">
+            <div style="background: #FAFBF9; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">CPU Cores</div>
+              <div id="hw-cpu-val" style="font-size: 15px; font-weight: 800; color: var(--primary); margin-top: 4px;">Detecting...</div>
+              <div id="hw-cpu-model" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"></div>
+            </div>
+            <div style="background: #FAFBF9; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">System RAM</div>
+              <div id="hw-ram-val" style="font-size: 15px; font-weight: 800; color: var(--primary); margin-top: 4px;">Detecting...</div>
+              <div id="hw-ram-avail" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"></div>
+            </div>
+            <div style="background: #FAFBF9; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">GPU &amp; VRAM</div>
+              <div id="hw-gpu-val" style="font-size: 15px; font-weight: 800; color: var(--primary); margin-top: 4px;">Detecting...</div>
+              <div id="hw-gpu-vram" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"></div>
+            </div>
+            <div style="background: #FAFBF9; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Disk Storage</div>
+              <div id="hw-disk-val" style="font-size: 15px; font-weight: 800; color: var(--primary); margin-top: 4px;">Detecting...</div>
+              <div id="hw-disk-free" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Verified LLM Model Identity & Provenance -->
+        <div class="gov-card" style="margin-bottom: 20px; border-left: 4px solid var(--accent);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div class="gov-card-title" style="margin-bottom: 0;">Authoritative Local LLM Model Identity &amp; Provenance</div>
+            <div id="llm-identity-status-badge" class="badge-status-text badge-warning">[CHECKING...]</div>
+          </div>
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+            Sabha AI dynamically inspects the active model metadata via Ollama <code>/api/show</code>. Never misidentifies Qwen2.5 as Qwen3.
+          </p>
+          <div class="grid-4" id="llm-identity-grid">
+            <div style="background: #FAFBF9; padding: 10px 14px; border-radius: var(--radius-xs); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Provider</div>
+              <div id="ident-provider" style="font-size: 13.5px; font-weight: 700; color: var(--primary); margin-top: 2px;">Ollama (127.0.0.1:11434)</div>
+            </div>
+            <div style="background: #FAFBF9; padding: 10px 14px; border-radius: var(--radius-xs); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Verified Family</div>
+              <div id="ident-family" style="font-size: 13.5px; font-weight: 700; color: var(--accent); margin-top: 2px;">Detecting...</div>
+            </div>
+            <div style="background: #FAFBF9; padding: 10px 14px; border-radius: var(--radius-xs); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Parameters &amp; Quant</div>
+              <div id="ident-params-quant" style="font-size: 13.5px; font-weight: 700; color: var(--primary); margin-top: 2px;">Detecting...</div>
+            </div>
+            <div style="background: #FAFBF9; padding: 10px 14px; border-radius: var(--radius-xs); border: 1px solid var(--border-color);">
+              <div style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Installed Tag</div>
+              <div id="ident-tag" style="font-size: 13px; font-weight: 700; color: var(--primary); margin-top: 2px; font-family: var(--font-mono);">Detecting...</div>
+            </div>
+          </div>
+          <div style="margin-top: 10px; font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
+            <span><strong>Model Digest:</strong></span>
+            <code id="ident-digest" style="font-size: 10.5px; background: var(--bg-subtle); padding: 2px 6px; border-radius: 3px; font-family: var(--font-mono); word-break: break-all;">--</code>
+          </div>
+        </div>
+
+        <!-- Qwen3 Model Selection & Suitability -->
+        <div class="gov-card" style="margin-bottom: 20px;">
+          <div class="gov-card-title">Configurable Qwen3 Local Model Selection</div>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px;">
+            Select the appropriate Qwen model based on host RAM. Hardware recommendations are dynamically calibrated to detected system memory.
+          </p>
+          <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 280px;">
+              <label class="form-label">Active Qwen Model ID</label>
+              <select id="select-qwen-model" class="form-control" onchange="onQwenModelSelected()">
+                <!-- Populated by JS -->
+              </select>
+            </div>
+            <div>
+              <button class="btn btn-primary" onclick="saveSelectedQwenModel()">Apply Model Selection</button>
+            </div>
+          </div>
+          <div id="selected-qwen-badge" style="margin-top: 10px; font-size: 12px;"></div>
+        </div>
+
+        <!-- Ollama Windows Setup Instructions -->
+        <div id="ollama-guide-card" class="gov-card" style="margin-bottom: 20px; border-left: 4px solid var(--status-warn); display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div style="font-weight: 700; color: var(--status-warn); font-size: 14px;">
+              Manual Installation Requirement: Local Ollama + Qwen3
+            </div>
+            <span class="badge-rejected" id="ollama-guide-badge">OLLAMA NOT INSTALLED</span>
+          </div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+            <b>Institutional Security Policy:</b> Sabha AI operates strictly air-gapped and will <b>never</b> silently download external binaries or models in the background. If Ollama is not yet running on this workstation, please start or configure it:
+          </div>
+          <ol style="font-size: 12px; color: var(--text-main); padding-left: 20px; line-height: 1.8;">
+            <li>Verify local Ollama service: <code style="background: var(--bg-subtle); padding: 2px 4px;">127.0.0.1:11434</code> (command: <code style="background: var(--bg-subtle); padding: 2px 4px;">ollama serve</code>).</li>
+            <li>Deploy approved Qwen3 model: <code id="ollama-pull-cmd-hint" style="background: var(--bg-subtle); padding: 2px 4px;">ollama pull qwen3:4b</code>.</li>
+            <li>Click <b>[Verify]</b> below to confirm the local model is operational.</li>
+          </ol>
+        </div>
+
+        <!-- Active Models Table -->
+        <div class="gov-card">
+          <div class="gov-card-title" style="margin-bottom: 12px;">Subsystem Model Registry &amp; Verified Health</div>
+          <table class="gov-table">
+            <thead>
+              <tr style="font-size: 11px;">
+                <th>Model Name &amp; Key</th>
+                <th>Provider</th>
+                <th>Version</th>
+                <th>Endpoint / Path</th>
+                <th>Status</th>
+                <th>Model Size</th>
+                <th>Device</th>
+                <th>RAM Budget</th>
+                <th>License</th>
+                <th>Health</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="models-table-tbody">
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: SYSTEM HEALTH & DIAGNOSTICS -->
+      <!-- ================================================================ -->
+      <section id="view-health" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>System Health &amp; Subsystem Diagnostics</h2>
+            <p>Comprehensive health validation for Microphone, Audio Subsystem, Faster-Whisper, Pyannote, Database, and Storage.</p>
+          </div>
+          <button class="btn btn-secondary" onclick="runDiagnostics()">Re-Run Diagnostics Now</button>
+        </div>
+
+        <div class="gov-card">
+          <div id="diagnostics-cards-container">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: AUDIT LOGS -->
+      <!-- ================================================================ -->
+      <section id="view-audit" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>System Audit Trail</h2>
+            <p>Append-only, immutable record of every operator action and meeting event.</p>
+          </div>
+        </div>
+
+        <div class="gov-card">
+          <table class="gov-table">
+            <thead>
+              <tr>
+                <th>Timestamp (UTC)</th>
+                <th>Event Type</th>
+                <th>Description</th>
+                <th>Operator</th>
+                <th>Scope</th>
+              </tr>
+            </thead>
+            <tbody id="system-audit-tbody">
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW: SETTINGS -->
+      <!-- ================================================================ -->
+      <section id="view-settings" class="view-pane" style="display: none;">
+        <div class="view-header">
+          <div>
+            <h2>System Settings</h2>
+            <p>Local hardware parameters, audio settings, security controls, and offline backups.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- Configuration Card -->
+          <div class="gov-card">
+            <div class="gov-card-title" style="margin-bottom: 12px;">Institutional Parameters</div>
+            <div class="form-group">
+              <label class="form-label">Speech Recognition Model Profile</label>
+              <select id="settings-default-profile" class="form-control">
+                <option value="FAST">FAST (High speed, lower latency)</option>
+                <option value="BALANCED" selected>BALANCED (Recommended Production Default)</option>
+                <option value="ACCURATE">ACCURATE (High precision deliberations)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Institutional Organization Name</label>
+              <input type="text" id="settings-org-name" class="form-control" value="Sabha Enterprise Intelligence">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Active Local LLM Model</label>
+              <input type="text" id="settings-llm-model" class="form-control" disabled style="background: var(--bg-subtle); font-weight: 600;">
+              <small style="color: var(--text-muted); font-size: 11px;">Governed via <code>LOCAL_LLM_MODEL</code> in <code>app/config.py</code>.</small>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Network Mode &amp; Policy</label>
+              <input type="text" id="settings-network-mode" class="form-control" value="LOCAL ONLY (127.0.0.1 loopback only)" disabled style="background: var(--bg-subtle); font-weight: 600;">
+            </div>
+
+            <button class="btn btn-primary" onclick="saveSettings()">Save Configuration</button>
+          </div>
+
+          <!-- Institutional Security Configuration -->
+          <div class="gov-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div class="gov-card-title" style="margin-bottom: 0;">Security &amp; Air-Gap Controls</div>
+              <span id="sec-overall-badge" class="badge-status-text badge-ready">[COMPLIANT]</span>
+            </div>
+            <div id="security-controls-list" style="display: flex; flex-direction: column; gap: 8px;">
+              <!-- Rendered by JS -->
+            </div>
+            <div style="margin-top: 14px; font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border-light); padding-top: 8px;">
+              <strong>Network Isolation:</strong> Allowed: <code>127.0.0.1</code>, <code>localhost</code>, local filesystem. Blocked: External WAN, Cloud AI APIs, Remote Logging.
+            </div>
+          </div>
+        </div>
+
+        <!-- Database Hardening & Offline Backup / Restore -->
+        <div class="gov-card" style="margin-top: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div>
+              <div class="gov-card-title" style="margin-bottom: 4px;">Local Database Hardening &amp; Offline Backup Subsystem</div>
+              <div style="font-size: 12px; color: var(--text-muted);">
+                SQLite WAL mode enabled, foreign keys enforced, hot online atomic snapshot backup.
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="triggerCreateBackup()">+ Create Offline Backup (.sabhabkp)</button>
+          </div>
+
+          <table class="gov-table">
+            <thead>
+              <tr style="font-size: 11px;">
+                <th>Backup Archive</th>
+                <th>Archive Size</th>
+                <th>Created (UTC)</th>
+                <th>Integrity</th>
+                <th style="text-align: right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="backups-table-tbody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 16px;">Loading backups...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: EDIT TRANSCRIPT TURN -->
+  <!-- ==================================================================== -->
+  <div id="modal-edit-turn" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Edit Transcript Turn</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeEditTurnModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 12px;">
+          Modifying this turn creates a human-verified edit record. The underlying raw Faster-Whisper transcript remains preserved and immutable for audit compliance.
+        </p>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label class="form-label">Speaker</label>
+          <select id="input-edit-turn-speaker" class="form-control"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Spoken Text Correction</label>
+          <textarea id="input-edit-turn-text" class="form-control" style="height: 110px;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeEditTurnModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitEditTurn()">Save Verified Correction</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: SECURE MEETING DELETION -->
+  <!-- ==================================================================== -->
+  <div id="modal-deletion-preview" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3 style="color: var(--status-fail);">Secure Meeting Deletion Workflow</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeDeletionModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size: 12px; color: var(--status-fail); background: var(--status-fail-bg); padding: 10px 14px; border-radius: var(--radius-xs); margin-bottom: 14px; border: 1px solid var(--status-fail-border);">
+          <strong>Institutional Governance Warning:</strong> Deletion is an audited event. Please review itemized meeting assets and select appropriate deletion scope.
+        </div>
+
+        <div class="deletion-preview-card">
+          <div style="font-weight: 700; color: var(--primary); margin-bottom: 8px;" id="del-preview-title">Meeting Title</div>
+          <div class="deletion-preview-item">
+            <span>Meeting Identifier:</span>
+            <code id="del-preview-id" style="font-size: 11px;">--</code>
+          </div>
+          <div class="deletion-preview-item">
+            <span>Audio File:</span>
+            <span id="del-preview-audio">0 bytes</span>
+          </div>
+          <div class="deletion-preview-item">
+            <span>Transcript Records:</span>
+            <span id="del-preview-transcripts">0 turns</span>
+          </div>
+          <div class="deletion-preview-item">
+            <span>AI Insights &amp; MoM:</span>
+            <span id="del-preview-ai">0 entries</span>
+          </div>
+          <div class="deletion-preview-item">
+            <span>Official Exports:</span>
+            <span id="del-preview-exports">0 files</span>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px; background: #FAFBF9; border: 1px solid var(--border-color); padding: 12px; border-radius: var(--radius-xs);">
+          <div style="font-weight: 700; font-size: 12.5px; margin-bottom: 8px;">Select Deletion Scope:</div>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; cursor: pointer;">
+            <input type="checkbox" id="del-scope-db" checked disabled>
+            <span>Delete meeting record from SQLite database (Always audited)</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 10px; cursor: pointer; color: var(--status-fail);">
+            <input type="checkbox" id="del-scope-files">
+            <span><strong>Permanently delete physical audio file &amp; exported documents from disk</strong></span>
+          </label>
+
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-top: 10px; border-top: 1px dashed var(--border-color); padding-top: 10px; cursor: pointer;">
+            <input type="checkbox" id="del-confirm-checkbox">
+            <span>I explicitly authorize the deletion of this official institutional record.</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeDeletionModal()">Cancel</button>
+        <button class="btn btn-danger" id="btn-confirm-delete" onclick="executeSecureDelete()">Permanently Delete Record</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: RESTORE BACKUP CONFIRMATION -->
+  <!-- ==================================================================== -->
+  <div id="modal-restore-backup" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 style="color: var(--status-warn);">Confirm Database Restoration</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeRestoreModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size: 12px; color: var(--status-warn); background: var(--status-warn-bg); padding: 12px; border-radius: var(--radius-xs); margin-bottom: 14px; border: 1px solid var(--status-warn-border);">
+          <strong>Warning:</strong> Restoring this backup will replace current SQLite tables with the selected backup snapshot.
+        </div>
+        <div style="font-size: 13px; margin-bottom: 8px;">
+          <strong>Target Backup Archive:</strong> <code id="restore-target-filename" style="background: var(--bg-subtle); padding: 2px 6px;">--</code>
+        </div>
+        <div id="restore-integrity-status" style="font-size: 12px; color: var(--status-pass); font-weight: 700; margin-bottom: 12px;">
+          ✓ Archive integrity verified
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-top: 12px;">
+          <input type="checkbox" id="restore-confirm-check">
+          <span>I confirm restoration of this database snapshot.</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeRestoreModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="executeBackupRestore()">Proceed with Restoration</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: POST-MEETING NAME INPUT -->
+  <!-- ==================================================================== -->
+  <div id="modal-meeting-name" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 440px; text-align: center; padding: 28px 24px;">
+      <h3 style="font-size: 18px; font-weight: 800; color: var(--primary); margin-bottom: 18px;">Meeting Completed</h3>
+
+      <div style="text-align: left; margin-bottom: 22px;">
+        <label for="post-meeting-title-input" class="form-label">
+          Meeting Title
+        </label>
+        <input 
+          type="text" 
+          id="post-meeting-title-input" 
+          class="form-control" 
+          placeholder="Physical Meeting — 16 Oct 2026" 
+          style="font-size: 14px; padding: 10px 14px; font-weight: 600;"
+          onkeydown="if(event.key==='Enter') submitPostMeetingName()"
+        />
+      </div>
+
+      <button id="btn-continue-processing" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 14px; font-weight: 800;" onclick="submitPostMeetingName()">
+        [ CONTINUE TO PROCESSING ]
+      </button>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
