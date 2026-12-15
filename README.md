@@ -197,3 +197,13 @@ python -m unittest discover -s tests -p "test_*.py"
 - **Fail-Safe Recording**: SoundFile streaming writes directly to disk to prevent data loss in the event of hardware power failure.
 - **Forensic Chain-of-Custody**: Every audio file is hashed with SHA-256 upon completion, allowing auditors to verify recording integrity.
 - **Append-Only Audit Trail**: Every user and system action is permanently stamped with UTC timestamps and operator identity.
+
+---
+
+## 9. Versioning & Release History
+
+Sabha AI follows **Semantic Versioning (`MAJOR.MINOR.PATCH`)**:
+
+- **Current Version**: Stored in [`VERSION`](VERSION) and exposed programmatically via `app.__version__`, `app.config.APP_VERSION`, and the FastAPI application metadata (`app.main.app.version`).
+- **Release History**: Documented in [`CHANGELOG.md`](CHANGELOG.md).
+- **Maintenance Workflow**: See [`VERSIONING.md`](VERSIONING.md) for SemVer rules, changelog updates, and Git tagging instructions (`vX.Y.Z`).

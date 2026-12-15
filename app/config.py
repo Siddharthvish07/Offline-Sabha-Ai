@@ -6,6 +6,7 @@ Government-Grade Offline Meeting Intelligence System
 import os
 from pathlib import Path
 from pydantic import BaseModel
+from app import __version__ as _APP_VERSION
 
 # Enforce strict offline air-gap policy for AI libraries
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -33,7 +34,7 @@ DATABASE_URL = f"sqlite:///{DB_DIR / 'sabhaai_offline.db'}"
 # Application Settings
 APP_NAME = "Sabha AI"
 APP_SUBTITLE = "Government-Grade Offline Meeting Intelligence"
-APP_VERSION = "2.5.0-GOV"
+APP_VERSION = _APP_VERSION
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 OFFLINE_MODE_DEFAULT = True
