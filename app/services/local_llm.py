@@ -814,13 +814,14 @@ class LocalLLMService(LocalLLMServiceInterface):
     _MINUTES_INSTRUCTIONS = """You are an expert minute-taker for office meetings in India. Read the meeting transcript at the end and return the minutes data as JSON.
 
 About the transcript:
-- It was produced by automatic speech recognition. The speakers mix Hindi and English (Hinglish). Some words are misheard or misspelled; work out the intended word from context (for example "कोटेसन" means quotation).
+- It was produced by automatic speech recognition. The speakers mix Hindi and English (Hinglish). Some English or Hindi words may be phonetically misheard in Devanagari (for example "कोटेसन" = quotation, "सॉप्ट्वेयर" = software, "सभाई" = Sabha AI, "बूदा आफ्टनून" = Good afternoon); decode the intended meaning from context before extracting minutes.
 - Each line starts with its line number and time, like [L12 03:45].
 - Speaker labels come from automatic voice separation and can be wrong; two people may share one label.
 
 Rules:
 - Write every value in clear professional English.
-- Use only what is actually said in the transcript. Never invent names, dates, amounts or tasks.
+- Use only what is actually said in the transcript. Never invent names, dates, amounts, or tasks.
+- Do NOT convert product explanations, system descriptions, or hypothetical examples ("for example...") into Decisions or Action Items.
 - Keep numbers, amounts, percentages, names and technical terms exactly as spoken.
 - Be brief. Do not repeat the same information in several places.
 - Output compact JSON on a single line: no line breaks and no indentation.
@@ -1630,7 +1631,10 @@ ACTION ITEMS:
         }
 
         n_turns = len(speaker_turns)
-        speakers = sorted({t["speaker_label"] for t in speaker_turns})
+        speakers = sorted(
+            {t["speaker_label"] for t in speaker_turns},
+            key=lambda lbl: (int(lbl.split()[-1]) if lbl.split()[-1].isdigit() else 9999, lbl),
+        )
         label_by_lower = {s.lower(): s for s in speakers}
 
         def _as_list(key: str) -> List[Any]:
@@ -1942,7 +1946,7 @@ ACTION ITEMS:
         if meeting_date:
             lines.append(f"**Date**: {meeting_date.strftime('%d %B %Y')}")
         lines += [
-            f"**Attendees / Identified Speakers**: {', '.join(speakers) if speakers else 'Speaker A'}",
+            f"**Attendees / Identified Speakers**: {', '.join(speakers) if speakers else 'Speaker 1'}",
             "",
             "## 1. Meeting Summary",
             summary or "No summary recorded.",
@@ -1963,7 +1967,7 @@ ACTION ITEMS:
         lines.append("## 3. Decisions")
         if decisions:
             for idx, d in enumerate(decisions, 1):
-                spk = d.get('speaker') or d.get('source_speaker_label') or 'Speaker A'
+                spk = d.get('speaker') or d.get('source_speaker_label') or 'Speaker 1'
                 lines.append(f"{idx}. {d['text']} *(Source: {spk})*")
         else:
             lines.append("No formal decisions recorded.")
@@ -2059,12 +2063,18 @@ ACTION ITEMS:
 
     def needs_translation(self, text: str, target: str) -> bool:
         """
-        Whether a transcript line needs any work for the target language ('hi' or 'en').
-        A line that is already in the target language is reused as it is, which keeps the
-        original wording and saves most of the processing time.
+        Whether a transcript line needs any work for the target language ('hi', 'en', or 'hinglish').
         """
         if target == "hi":
-            return self.hindi_line_mode(text) != "keep"
+            # Always let the model clean ASR Devanagari phonetic errors or translate English lines
+            deva, latin = self.script_profile(text)
+            return (deva + latin) > 0
+        if target == "hinglish":
+            deva, latin = self.script_profile(text)
+            if deva + latin == 0:
+                return False
+            # Clean any line containing Devanagari, transliteration macrons, or ASR phonetic noise
+            return True
         deva, latin = self.script_profile(text)
         if deva + latin == 0:
             return False  # numbers / punctuation only
@@ -2078,10 +2088,25 @@ ACTION ITEMS:
         if not translated or not translated.strip():
             return False
         deva, latin = self.script_profile(translated)
-        if target == "en" and deva > 0.15 * max(1, deva + latin):
-            return False  # Still Hindi
-        if target == "hi" and deva == 0 and latin > 0:
-            return False  # Nothing was converted to Hindi
+        if target == "en":
+            if deva > 0.10 * max(1, deva + latin):
+                return False  # Still Devanagari
+            # Reject Romanized Hindi / phonetic transliteration (e.g. "merā nām", "kya hai", "abhi iska koi")
+            if re.search(r"[āīūṛṃṅñṭḍṇśṣṁēō]", translated.lower()):
+                return False
+            words = re.findall(r"[a-z]+", translated.lower())
+            if words:
+                roman_hits = sum(1 for w in words if w in _ROMAN_HINDI_WORDS)
+                if roman_hits >= 2 and roman_hits / len(words) >= 0.18:
+                    return False
+        elif target == "hinglish":
+            if deva > 0:
+                return False  # Hinglish must be in Latin/English script
+            if re.search(r"[āīūṛṃṅñṭḍṇśṣṁēō]", translated.lower()):
+                return False
+        elif target == "hi":
+            if deva == 0 and latin > 0:
+                return False  # Nothing was converted to Hindi
         # A "translation" several times longer than the source is the model rambling
         if len(translated) > 6 * max(20, len(source)):
             return False
@@ -2092,25 +2117,30 @@ ACTION ITEMS:
         context = f"\nPrevious line, for context only (do NOT translate it):\n{context_line}\n" if context_line else ""
         if target == "en":
             task = (
-                "Translate EVERY numbered line into clear, natural English.\n"
-                "- Translate the meaning faithfully, sentence by sentence. Do not summarise, do not add anything, "
-                "do not answer the speaker.\n"
-                "- Keep names, numbers, amounts, percentages, dates and technical terms (ERP, GST, CRM, module names) exactly.\n"
-                "- Keep negation exactly (नहीं / nahi = not).\n"
-                "- If a line stops mid-sentence, translate the fragment as a fragment."
+                "Translate EVERY numbered line into clear, natural, grammatical ENGLISH ONLY.\n"
+                "- NEVER transliterate Hindi into Roman/Hinglish (for example NEVER write 'mera naam', 'abhi iska', 'kya hai', 'to basically aaj'). Translate the full meaning into proper English.\n"
+                "- If ASR misheard words phonetically (e.g., 'बूदा आफ्टनून' = 'Good afternoon', 'सॉप्ट्वेयर' = 'software', 'सभाई' = 'Sabha AI', 'मैंबर्स विल्ट हैं' = 'members will'), translate the intended meaning cleanly.\n"
+                "- Do not summarise, do not add anything, do not answer the speaker.\n"
+                "- Keep names, numbers, amounts, percentages, dates and technical terms (ERP, GST, CRM, Sabha AI) accurately.\n"
+                "- Keep negation accurately (नहीं / nahi = not)."
+            )
+        elif target == "hinglish":
+            task = (
+                "Convert EVERY numbered line into clean, natural Indian HINGLISH using standard English/Latin alphabet ONLY (no Devanagari script, no accent/macron marks like ā, ī, ū).\n"
+                "- Write Hindi words naturally in everyday Hinglish (e.g., 'mera naam', 'aaj hum', 'testing karne ke liye', 'abhi iska koi client hai?') and keep English words in proper English spelling (e.g., 'Good afternoon everyone', 'software', 'multiple speakers', 'meeting').\n"
+                "- Fix obvious ASR phonetic mishearings from context (e.g., 'बूदा आफ्टनून' -> 'Good afternoon', 'सॉप्ट्वेयर' -> 'software', 'सभाई' -> 'Sabha AI').\n"
+                "- Do not summarise, do not add new facts, and keep names, numbers, and negation exact."
             )
         else:
             task = (
-                "Rewrite EVERY numbered line in Hindi, written in Devanagari script (हिंदी).\n"
-                "- Translate English sentences into natural spoken Hindi. Do not summarise, do not add anything, "
-                "do not answer the speaker.\n"
-                "- Common English technical or business words (software, module, payment, login, ERP) may stay, "
-                "the way Hindi speakers normally say them.\n"
-                "- Keep names, numbers, amounts, percentages and dates exactly.\n"
-                "- Keep negation exactly (not = नहीं)."
+                "Rewrite EVERY numbered line in clean, natural, accurate Hindi in Devanagari script (हिंदी).\n"
+                "- Fix obvious ASR phonetic typos from context (e.g., 'बूदा आफ्टनून' -> 'गुड आफ्टरनून' or 'नमस्कार', 'सॉप्ट्वेयर' -> 'सॉफ्टवेयर', 'सभाई' -> 'सभा एआई') and translate English sentences into natural Hindi.\n"
+                "- Do not summarise, do not add anything, do not answer the speaker.\n"
+                "- Keep names, numbers, amounts, percentages and dates accurately.\n"
+                "- Keep negation accurately (not = नहीं)."
             )
-        return f"""You are a professional Hindi-English interpreter for office meetings.
-The numbered lines below come from a meeting transcript made by automatic speech recognition. The speakers mix Hindi and English (Hinglish) and some words are misheard; work out the intended word from context.
+        return f"""You are a professional Hindi-English-Hinglish interpreter for office meetings in India.
+The numbered lines below come from a meeting transcript made by automatic speech recognition. The speakers mix Hindi and English (Hinglish) and some words may be misheard phonetically; work out the intended wording from context.
 
 {task}
 - Give exactly one output for each input line, with the same "id". Never merge, skip or reorder lines.
@@ -2276,14 +2306,6 @@ Return a JSON object with every word as a key and its Devanagari spelling as the
             text = (raw or "").strip()
             if not text:
                 results[idx] = ""
-            elif target == "hi":
-                mode = self.hindi_line_mode(text)
-                if mode == "keep":
-                    results[idx] = text
-                elif mode == "transliterate":
-                    transliterate.append(idx)
-                else:
-                    pending.append((idx, text))
             elif self.needs_translation(text, target):
                 pending.append((idx, text))
             else:

@@ -462,19 +462,16 @@
                     ⏱️ Chronological Sequence
                   </button>
                 </div>
-                <!-- Dual Layer Mode -->
+                <!-- Transcript Language Options (3 Languages Only) -->
                 <div class="view-mode-btn-group">
-                  <button id="btn-transcript-layer-enhanced" class="view-mode-btn active" onclick="setTranscriptLayerMode('enhanced')" title="Contextually enhanced transcript with phonetic corrections applied">
-                    ✨ Enhanced Transcript
+                  <button id="btn-transcript-layer-hinglish" class="view-mode-btn active" onclick="setTranscriptLayerMode('hinglish')" title="Complete transcript in natural Hinglish">
+                    Hinglish
                   </button>
                   <button id="btn-transcript-layer-hindi" class="view-mode-btn" onclick="setTranscriptLayerMode('hindi')" title="Complete transcript in Hindi (Devanagari)">
                     हिंदी
                   </button>
                   <button id="btn-transcript-layer-english" class="view-mode-btn" onclick="setTranscriptLayerMode('english')" title="Complete transcript in English">
                     English
-                  </button>
-                  <button id="btn-transcript-layer-raw" class="view-mode-btn" onclick="setTranscriptLayerMode('raw')" title="Raw, immutable Faster-Whisper ASR transcript for strict audit">
-                    🎙️ Raw Whisper (Audit)
                   </button>
                 </div>
               </div>
@@ -485,10 +482,10 @@
               <span>✨ <strong>Contextual Transcript Correction Active:</strong> Natural corrections applied based on meeting context &amp; Hinglish/Hindi/English conversation flow. Original audio &amp; raw Whisper transcripts are permanently preserved for audit.</span>
               <span id="transcript-corrections-count-badge" class="badge-accepted" style="font-size: 11px; font-weight: 700;">0 Corrections</span>
             </div>
-            <!-- Hindi / English transcript generation status -->
+            <!-- Hinglish / Hindi / English transcript generation status -->
             <div id="transcript-translation-bar" style="display: none; padding: 8px 14px; margin: 10px 0 14px 0; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-main); justify-content: space-between; align-items: center; gap: 12px;">
               <span id="transcript-translation-text"></span>
-              <button id="transcript-translation-btn" class="btn btn-primary btn-sm" onclick="generateTranscriptTranslation()" style="display: none; flex-shrink: 0;">Generate Hindi + English</button>
+              <button id="transcript-translation-btn" class="btn btn-primary btn-sm" onclick="generateTranscriptTranslation()" style="display: none; flex-shrink: 0;">Generate Hinglish / Hindi / English</button>
             </div>
             <div id="transcript-turns-container" style="max-height: 560px; overflow-y: auto;">
               <!-- Rendered by JS -->

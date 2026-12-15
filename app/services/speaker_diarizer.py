@@ -332,65 +332,128 @@ class SpeakerDiarizer(SpeakerDiarizationServiceInterface):
                 if norm > 0: cen /= norm
                 return 1, np.zeros(2, dtype=int), [cen], 1.0
 
-        # Case 3: Automatic k discovery (supports up to 50+ speakers)
+        # Case 3: Automatic k discovery (supports 1 to 50+ speakers reliably)
+        # Uses core-segment cosine-distance AHC + support validation + centroid reconciliation
+        # so multi-speaker meetings (2, 3, 4+ speakers) are never collapsed into Speaker 1
+        # by a coarse k=2 silhouette gate, while single-speaker monologues stay k=1.
         min_k = max(1, int(min_speakers)) if min_speakers else 1
         default_max_k = 50
-        max_k = min(default_max_k, N - 1)
+        max_k = min(default_max_k, N)
         if max_speakers is not None:
-            max_k = min(int(max_speakers), N - 1)
+            max_k = min(int(max_speakers), N)
         max_k = max(min_k, max_k)
 
-        # Check k=2 baseline first
-        ac2 = AgglomerativeClustering(metric="euclidean", linkage="ward", n_clusters=2)
-        labels2 = ac2.fit_predict(embeddings)
-        try:
-            sil2 = float(silhouette_score(dist_matrix, labels2, metric="precomputed"))
-        except Exception:
-            sil2 = 0.0
-        centroids2 = self._compute_cluster_centroids(embeddings, durations, labels2, 2)
-        inter_sim2 = float(np.dot(centroids2[0], centroids2[1]))
+        total_dur = float(np.sum(durations))
+        core_mask = durations >= 1.5
+        if int(np.sum(core_mask)) < 3:
+            core_mask = np.ones(N, dtype=bool)
+        core_indices = np.where(core_mask)[0]
+        core_embs = embeddings[core_indices]
+        core_durs = durations[core_indices]
 
-        # Single-speaker criterion (prevents cluster explosion on monologues):
-        # When same voice is split into k=2, inter-centroid similarity is >= 0.54 and/or silhouette is <= 0.05.
-        if (min_k <= 1) and (inter_sim2 >= 0.54 or sil2 <= 0.05):
-            cen = np.sum(embeddings * durations[:, None], axis=0)
+        core_sim = np.dot(core_embs, core_embs.T)
+        core_dist = np.clip(1.0 - core_sim, 0.0, 2.0)
+        np.fill_diagonal(core_dist, 0.0)
+
+        ahc = AgglomerativeClustering(
+            n_clusters=None,
+            distance_threshold=0.58,
+            metric="precomputed",
+            linkage="average",
+        )
+        core_raw_labels = ahc.fit_predict(core_dist)
+
+        # Group core indices by initial AHC cluster
+        clusters: Dict[int, List[int]] = {}
+        for pos, cid in enumerate(core_raw_labels):
+            clusters.setdefault(int(cid), []).append(int(core_indices[pos]))
+
+        def _centroid_for(idx_list: List[int]) -> np.ndarray:
+            w = durations[idx_list]
+            cen = np.sum(embeddings[idx_list] * w[:, None], axis=0)
             norm = np.linalg.norm(cen)
-            if norm > 0: cen /= norm
-            return 1, np.zeros(N, dtype=int), [cen], 1.0
+            return cen / norm if norm > 0 else cen
 
-        # Multi-speaker confirmed (k >= 2)
-        best_k = 2
-        best_labels = labels2
-        best_centroids = centroids2
-        best_score = sil2
+        # Support validation: keep clusters with >= 2 segments or meaningful duration
+        min_support_dur = 1.2 if total_dur < 20.0 else 4.0
+        min_support_segs = 1 if total_dur < 20.0 else 2
 
-        for k in range(3, max_k + 1):
-            ac = AgglomerativeClustering(metric="euclidean", linkage="ward", n_clusters=k)
-            labs = ac.fit_predict(embeddings)
-            try:
-                sil = float(silhouette_score(dist_matrix, labs, metric="precomputed"))
-            except Exception:
-                continue
-            cents = self._compute_cluster_centroids(embeddings, durations, labs, k)
-            max_inter_sim = max([float(np.dot(cents[i], cents[j])) for i in range(k) for j in range(i + 1, k)])
-            min_cluster_dur = min([float(np.sum(durations[labs == c])) for c in range(k)])
+        valid_clusters: Dict[int, List[int]] = {}
+        outlier_clusters: List[List[int]] = []
+        for cid, idxs in clusters.items():
+            c_dur = float(np.sum(durations[idxs]))
+            if len(idxs) >= min_support_segs or c_dur >= min_support_dur:
+                valid_clusters[cid] = idxs
+            else:
+                outlier_clusters.append(idxs)
 
-            # Higher k is accepted when centroids stay distinct (< 0.56), each speaker has meaningful
-            # presence (>= 1.2s), and either silhouette improves or escapes the coarse k=2 split cleanly.
-            escapes_k2_trap = (best_k == 2 and sil >= 0.14 and sil >= sil2 * 0.72)
-            improves_multi = (best_k >= 3 and sil >= best_score - 0.02)
-            if max_inter_sim < 0.56 and min_cluster_dur >= 1.2 and (sil > best_score or escapes_k2_trap or improves_multi):
-                best_k = k
-                best_labels = labs
-                best_centroids = cents
-                best_score = sil
+        if not valid_clusters:
+            best_cid = max(clusters.keys(), key=lambda c: float(np.sum(durations[clusters[c]])))
+            valid_clusters[best_cid] = clusters[best_cid]
+            outlier_clusters = [idxs for c, idxs in clusters.items() if c != best_cid]
 
-        # If min_k > 1 requested by operator, enforce at least min_k
-        if min_k > 1 and best_k < min_k:
+        # Absorb tiny single-fragment outliers into the closest validated speaker centroid
+        for out_idxs in outlier_clusters:
+            out_cen = _centroid_for(out_idxs)
+            best_cid = max(
+                valid_clusters.keys(),
+                key=lambda c: float(np.dot(out_cen, _centroid_for(valid_clusters[c]))),
+            )
+            valid_clusters[best_cid].extend(out_idxs)
+
+        # Reconcile/merge centroids that belong to the same voice (similarity >= 0.52)
+        # Also respect max_k upper bound if needed
+        while len(valid_clusters) > max(1, min_k):
+            cids = list(valid_clusters.keys())
+            centroids_map = {c: _centroid_for(valid_clusters[c]) for c in cids}
+            best_pair = None
+            best_sim = -1.0
+            for i in range(len(cids)):
+                for j in range(i + 1, len(cids)):
+                    s = float(np.dot(centroids_map[cids[i]], centroids_map[cids[j]]))
+                    if s > best_sim:
+                        best_sim = s
+                        best_pair = (cids[i], cids[j])
+
+            if best_pair is None:
+                break
+            must_merge_for_max_k = len(valid_clusters) > max_k
+            if best_sim >= 0.52 or must_merge_for_max_k:
+                c1, c2 = best_pair
+                dur1 = float(np.sum(durations[valid_clusters[c1]]))
+                dur2 = float(np.sum(durations[valid_clusters[c2]]))
+                keep, drop = (c1, c2) if dur1 >= dur2 else (c2, c1)
+                valid_clusters[keep].extend(valid_clusters[drop])
+                del valid_clusters[drop]
+            else:
+                break
+
+        # Enforce min_k if caller explicitly requested at least min_speakers
+        if len(valid_clusters) < min_k and N >= min_k:
             best_k = min(min_k, N)
             ac = AgglomerativeClustering(metric="euclidean", linkage="ward", n_clusters=best_k)
             best_labels = ac.fit_predict(embeddings)
             best_centroids = self._compute_cluster_centroids(embeddings, durations, best_labels, best_k)
+            try:
+                best_score = float(silhouette_score(dist_matrix, best_labels, metric="precomputed"))
+            except Exception:
+                best_score = 0.5
+            return best_k, best_labels, best_centroids, best_score
+
+        # Build contiguous cluster IDs 0..k-1 and assign every segment (including short turns)
+        ordered_cids = list(valid_clusters.keys())
+        best_k = len(ordered_cids)
+        best_centroids = [_centroid_for(valid_clusters[c]) for c in ordered_cids]
+        centroid_mat = np.array(best_centroids)
+        best_labels = np.argmax(np.dot(embeddings, centroid_mat.T), axis=1)
+
+        if best_k == 1:
+            best_score = 1.0
+        else:
+            try:
+                best_score = float(silhouette_score(dist_matrix, best_labels, metric="precomputed"))
+            except Exception:
+                best_score = 0.5
 
         return best_k, best_labels, best_centroids, best_score
 
@@ -480,7 +543,21 @@ class SpeakerDiarizer(SpeakerDiarizationServiceInterface):
                 txt = seg.get("text", "")
                 seg_id = seg.get("id") or ""
                 dur = e - s
-                if dur >= 0.15:
+                if dur < 0.15:
+                    continue
+                # Sub-split long segments (> 3.0s) into ~2.5s windows so rapid speaker
+                # switches inside a single Whisper segment are not averaged together.
+                if dur > 3.0:
+                    sub_s = s
+                    while sub_s < e:
+                        sub_e = min(e, sub_s + 2.5)
+                        if (e - sub_e) < 1.0:
+                            sub_e = e
+                        intervals.append((sub_s, sub_e, txt, seg_id))
+                        if sub_e >= e:
+                            break
+                        sub_s = sub_e
+                else:
                     intervals.append((s, e, txt, seg_id))
         else:
             window_size = 2.5

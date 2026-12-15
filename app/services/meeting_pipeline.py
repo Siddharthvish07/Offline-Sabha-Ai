@@ -453,8 +453,11 @@ class MeetingPipeline:
             db.query(Speaker).filter(Speaker.meeting_id == meeting_id).delete()
             db.commit()
 
-            # Unique speakers map
-            speaker_labels = sorted(list(set(d["speaker_label"] for d in diar_segments)))
+            # Unique speakers map (sorted numerically: Speaker 1, Speaker 2, ..., Speaker 10)
+            speaker_labels = sorted(
+                list(set(d["speaker_label"] for d in diar_segments)),
+                key=lambda lbl: (int(lbl.split()[-1]) if lbl.split()[-1].isdigit() else 9999, lbl),
+            )
             speaker_entity_map = {}
 
             for label in speaker_labels:
@@ -724,7 +727,7 @@ class MeetingPipeline:
 
             # Persist Decisions with Full Government Traceability & Model Provenance
             for dec in ai_data.get("decisions", []):
-                spk_label = dec.get("speaker", "Speaker A")
+                spk_label = dec.get("speaker", "Speaker 1")
                 spk_obj = speaker_entity_map.get(spk_label)
                 dec_id = str(uuid.uuid4())
                 d_obj = Decision(
@@ -764,7 +767,7 @@ class MeetingPipeline:
 
             # Persist Action Items with Verification Architecture & Provenance
             for act in ai_data.get("action_items", []):
-                spk_label = act.get("assigned_speaker", "Speaker A")
+                spk_label = act.get("assigned_speaker", "Speaker 1")
                 spk_obj = speaker_entity_map.get(spk_label)
                 act_id = str(uuid.uuid4())
                 a_obj = ActionItem(
@@ -1200,7 +1203,7 @@ class MeetingPipeline:
 
             # Persist Decisions
             for dec in ai_data.get("decisions", []):
-                spk_label = dec.get("speaker", "Speaker A")
+                spk_label = dec.get("speaker", "Speaker 1")
                 spk_obj = speaker_entity_map.get(spk_label)
                 dec_id = str(uuid.uuid4())
                 d_obj = Decision(
@@ -1230,7 +1233,7 @@ class MeetingPipeline:
 
             # Persist Action Items
             for act in ai_data.get("action_items", []):
-                spk_label = act.get("assigned_speaker", "Speaker A")
+                spk_label = act.get("assigned_speaker", "Speaker 1")
                 spk_obj = speaker_entity_map.get(spk_label)
                 act_id = str(uuid.uuid4())
                 a_obj = ActionItem(
@@ -1411,13 +1414,14 @@ class MeetingPipeline:
                 for t in turns:
                     t.text_hi = None
                     t.text_en = None
+                    t.text_hinglish = None
 
             meeting.translation_status = "RUNNING"
             db.commit()
             AuditService.log_event(
                 db,
                 event_type="TRANSLATION_STARTED",
-                description=f"Generating Hindi and English transcripts for {len(turns)} turn(s) with local model '{local_llm_service.model_name}'.",
+                description=f"Generating Hinglish, Hindi, and English transcripts for {len(turns)} turn(s) with local model '{local_llm_service.model_name}'.",
                 meeting_id=meeting_id
             )
 
@@ -1425,9 +1429,7 @@ class MeetingPipeline:
             source_lines = [(t.text or t.enhanced_text or t.raw_text or "") for t in turns]
             errors = []
 
-            # Hindi first: for a Hinglish meeting it needs little or no model time, so the Hindi
-            # transcript is ready within seconds; the English translation follows.
-            for target, column in (("hi", "text_hi"), ("en", "text_en")):
+            for target, column in (("hinglish", "text_hinglish"), ("hi", "text_hi"), ("en", "text_en")):
                 todo = [i for i, t in enumerate(turns) if not getattr(t, column)]
                 if not todo:
                     continue
@@ -1448,12 +1450,15 @@ class MeetingPipeline:
 
             db.expire_all()
             turns = db.query(SpeakerTranscript).filter(SpeakerTranscript.meeting_id == meeting_id).all()
-            missing = sum(1 for t in turns if (t.text or "").strip() and (not t.text_hi or not t.text_en))
-            done_any = any(t.text_hi or t.text_en for t in turns)
+            missing = sum(
+                1 for t in turns
+                if (t.text or "").strip() and (not t.text_hi or not t.text_en or not getattr(t, "text_hinglish", None))
+            )
+            done_any = any(t.text_hi or t.text_en or getattr(t, "text_hinglish", None) for t in turns)
             meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
             if missing == 0:
                 status = "COMPLETED"
-            elif done_any and any(t.text_en and t.text_hi for t in turns):
+            elif done_any and any(t.text_en and t.text_hi and getattr(t, "text_hinglish", None) for t in turns):
                 status = "PARTIAL"
             else:
                 status = "FAILED"
@@ -1465,8 +1470,8 @@ class MeetingPipeline:
                 db,
                 event_type="TRANSLATION_COMPLETED" if status == "COMPLETED" else "TRANSLATION_INCOMPLETE",
                 description=(
-                    f"Hindi/English transcript generation {status} in {elapsed}s: "
-                    f"{len(turns) - missing}/{len(turns)} turn(s) available in both languages."
+                    f"Hinglish/Hindi/English transcript generation {status} in {elapsed}s: "
+                    f"{len(turns) - missing}/{len(turns)} turn(s) available in all 3 languages."
                     + (f" Errors: {'; '.join(errors)[:300]}" if errors else "")
                 ),
                 meeting_id=meeting_id,

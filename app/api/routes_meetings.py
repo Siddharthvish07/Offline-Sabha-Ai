@@ -601,6 +601,7 @@ def get_meeting_transcript(
     turns_list = []
     speaker_wise_consolidated: Dict[str, List[Dict[str, Any]]] = {}
     total_corrections = 0
+    hinglish_ready = 0
     hindi_ready = 0
     english_ready = 0
 
@@ -626,6 +627,7 @@ def get_meeting_transcript(
         spoken_text = t.text if (t.layer == 6 and t.text) else (enhanced_text or t.text)
         text_hi = getattr(t, "text_hi", None) or None
         text_en = getattr(t, "text_en", None) or None
+        text_hinglish = getattr(t, "text_hinglish", None) or None
         translated = True
         if view == "raw":
             display_text = raw_text
@@ -633,8 +635,12 @@ def get_meeting_transcript(
             display_text, translated = (text_hi, True) if text_hi else (spoken_text, False)
         elif view == "english":
             display_text, translated = (text_en, True) if text_en else (spoken_text, False)
+        elif view == "hinglish":
+            display_text, translated = (text_hinglish, True) if text_hinglish else (spoken_text, False)
         else:
             display_text = spoken_text
+        if text_hinglish:
+            hinglish_ready += 1
         if text_hi:
             hindi_ready += 1
         if text_en:
@@ -654,6 +660,7 @@ def get_meeting_transcript(
             "enhanced_text": enhanced_text,
             "text_hi": text_hi,
             "text_en": text_en,
+            "text_hinglish": text_hinglish,
             "translated": translated,
             "is_enhanced": bool(getattr(t, "is_enhanced", False)),
             "corrections": corrections,
@@ -674,6 +681,7 @@ def get_meeting_transcript(
             "enhanced_text": enhanced_text,
             "text_hi": text_hi,
             "text_en": text_en,
+            "text_hinglish": text_hinglish,
             "translated": translated,
             "is_enhanced": bool(getattr(t, "is_enhanced", False)),
             "corrections": corrections,
@@ -689,25 +697,28 @@ def get_meeting_transcript(
         "active_view": view,
         "total_corrections": total_corrections,
         "has_enhanced_transcript": any(t.get("is_enhanced") for t in turns_list),
-        "translation": _translation_state(meeting, meeting_id, len(turns_list), hindi_ready, english_ready)
+        "translation": _translation_state(meeting, meeting_id, len(turns_list), hindi_ready, english_ready, hinglish_ready)
     }
 
 
-def _translation_state(meeting, meeting_id: str, total: int, hindi_ready: int, english_ready: int) -> Dict[str, Any]:
-    """Progress of the Hindi + English transcript generation for the transcript screen."""
+def _translation_state(meeting, meeting_id: str, total: int, hindi_ready: int, english_ready: int, hinglish_ready: int = 0) -> Dict[str, Any]:
+    """Progress of the Hinglish + Hindi + English transcript generation for the transcript screen."""
     running = meeting_pipeline.is_translation_running(meeting_id)
     status = (getattr(meeting, "translation_status", None) or "NOT_STARTED") if meeting else "NOT_STARTED"
     if running:
         status = "RUNNING"
     elif status == "RUNNING":
         # Marked running in the database but no worker alive: the app was closed mid-way
-        status = "PARTIAL" if (hindi_ready or english_ready) else "NOT_STARTED"
-    if total and hindi_ready >= total and english_ready >= total and not running:
+        status = "PARTIAL" if (hindi_ready or english_ready or hinglish_ready) else "NOT_STARTED"
+    if total and hindi_ready >= total and english_ready >= total and hinglish_ready >= total and not running:
         status = "COMPLETED"
+    elif status == "COMPLETED" and total and (hindi_ready < total or english_ready < total or hinglish_ready < total) and not running:
+        status = "PARTIAL"
     return {
         "status": status,
         "running": running,
         "total_turns": total,
+        "hinglish_ready": hinglish_ready,
         "hindi_ready": hindi_ready,
         "english_ready": english_ready
     }
@@ -800,11 +811,12 @@ def edit_transcript_turn(meeting_id: str, req: EditTranscriptTurnRequest, db: Se
                 spk.first_appearance_seconds = min(t.start_time or 0.0 for t in spk_turns)
                 spk.last_appearance_seconds = max(t.end_time or 0.0 for t in spk_turns)
 
-    # The Hindi/English versions were made from the old wording: drop them so they are
+    # The Hinglish/Hindi/English versions were made from the old wording: drop them so they are
     # regenerated from the corrected text (Transcript tab -> Generate translation).
-    if turn.text != old_text and (turn.text_hi or turn.text_en):
+    if turn.text != old_text and (turn.text_hi or turn.text_en or getattr(turn, "text_hinglish", None)):
         turn.text_hi = None
         turn.text_en = None
+        turn.text_hinglish = None
         meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
         if meeting and meeting.translation_status == "COMPLETED":
             meeting.translation_status = "PARTIAL"

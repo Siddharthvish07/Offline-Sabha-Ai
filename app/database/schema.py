@@ -211,6 +211,7 @@ class SpeakerTranscript(Base):
     correction_notes = Column(Text, nullable=True)      # JSON list of specific phonetic corrections made
     text_hi = Column(Text, nullable=True)               # Hindi (Devanagari) version of this turn
     text_en = Column(Text, nullable=True)               # English version of this turn
+    text_hinglish = Column(Text, nullable=True)         # Natural Hinglish (Latin) version of this turn
     layer = Column(Integer, default=4)                  # Layer 4 identifier
 
     meeting = relationship("Meeting", back_populates="speaker_transcripts")

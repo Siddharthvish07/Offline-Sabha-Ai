@@ -17,7 +17,7 @@ const STATE = {
   historyFilterStatus: 'ALL',
   defaultMeetingTitle: '',
   transcriptViewMode: 'consolidated',
-  transcriptLayerMode: 'enhanced',
+  transcriptLayerMode: 'hinglish',
   rawTranscriptTurns: []
 };
 
@@ -925,7 +925,7 @@ function loadResultsOverview(mid) {
 }
 
 function loadResultsTranscript(mid) {
-  const layerMode = STATE.transcriptLayerMode || 'enhanced';
+  const layerMode = STATE.transcriptLayerMode || 'hinglish';
   fetch(`/api/meetings/${mid}/transcript?view=${layerMode}`)
     .then(r => r.json())
     .then(data => {
@@ -948,7 +948,7 @@ function loadResultsTranscript(mid) {
     });
 }
 
-// Hindi + English transcript generation status (runs in the background after processing)
+// Hinglish + Hindi + English transcript generation status (runs in the background after processing)
 function updateTranslationBar(mid, tr) {
   const bar = document.getElementById('transcript-translation-bar');
   const textEl = document.getElementById('transcript-translation-text');
@@ -963,23 +963,24 @@ function updateTranslationBar(mid, tr) {
   }
 
   const total = tr.total_turns;
-  const done = Math.min(tr.hindi_ready, tr.english_ready);
+  const hinglishReady = tr.hinglish_ready || 0;
+  const done = Math.min(hinglishReady, tr.hindi_ready, tr.english_ready);
   bar.style.display = 'flex';
   btn.style.display = 'none';
-  STATE.translationProgressKey = `${tr.status}|${tr.hindi_ready}|${tr.english_ready}`;
+  STATE.translationProgressKey = `${tr.status}|${hinglishReady}|${tr.hindi_ready}|${tr.english_ready}`;
 
   if (tr.status === 'RUNNING') {
-    textEl.innerHTML = `⏳ <strong>Generating Hindi and English transcripts on this computer...</strong> English ${tr.english_ready}/${total}, Hindi ${tr.hindi_ready}/${total} statements ready. This page updates automatically.`;
+    textEl.innerHTML = `⏳ <strong>Generating Hinglish, Hindi and English transcripts on this computer...</strong> Hinglish ${hinglishReady}/${total}, Hindi ${tr.hindi_ready}/${total}, English ${tr.english_ready}/${total} statements ready. This page updates automatically.`;
     // Check progress while the background job is working, only for the meeting still on screen
     STATE.translationPollTimer = setTimeout(() => pollTranslationProgress(mid), 8000);
   } else if (tr.status === 'COMPLETED') {
-    textEl.innerHTML = `✅ <strong>Hindi and English transcripts are ready.</strong> Use the <strong>हिंदी</strong> and <strong>English</strong> buttons above to switch.`;
+    textEl.innerHTML = `✅ <strong>Hinglish, Hindi and English transcripts are ready.</strong> Use the <strong>Hinglish</strong>, <strong>हिंदी</strong>, and <strong>English</strong> buttons above to switch.`;
   } else {
-    const partial = done > 0;
+    const partial = done > 0 || hinglishReady > 0 || tr.hindi_ready > 0 || tr.english_ready > 0;
     textEl.innerHTML = partial
-      ? `⚠️ <strong>Hindi/English transcript is incomplete</strong> (${done}/${total} statements). Statements without a translation show the spoken text.`
-      : `ℹ️ <strong>Hindi and English transcripts have not been generated yet.</strong> This needs the local AI model (Ollama) to be running.`;
-    btn.textContent = partial ? 'Complete Hindi + English' : 'Generate Hindi + English';
+      ? `⚠️ <strong>Hinglish/Hindi/English transcript is incomplete</strong> (${done}/${total} statements in all 3 languages). Statements without a translation show the spoken text.`
+      : `ℹ️ <strong>Hinglish, Hindi and English transcripts have not been generated yet.</strong> This needs the local AI model (Ollama) to be running.`;
+    btn.textContent = partial ? 'Complete Hinglish / Hindi / English' : 'Generate Hinglish / Hindi / English';
     btn.style.display = 'inline-block';
   }
 }
@@ -988,14 +989,15 @@ function updateTranslationBar(mid, tr) {
 // new translated statements have arrived, keeping the reader's scroll position and search.
 function pollTranslationProgress(mid) {
   if (STATE.activeMeetingId !== mid) return;
-  const layerMode = STATE.transcriptLayerMode || 'enhanced';
+  const layerMode = STATE.transcriptLayerMode || 'hinglish';
   fetch(`/api/meetings/${mid}/transcript?view=${layerMode}`)
     .then(r => r.json())
     .then(data => {
-      if (STATE.activeMeetingId !== mid || (STATE.transcriptLayerMode || 'enhanced') !== layerMode) return;
+      if (STATE.activeMeetingId !== mid || (STATE.transcriptLayerMode || 'hinglish') !== layerMode) return;
       const tr = data.translation || {};
-      const progressKey = `${tr.status}|${tr.hindi_ready}|${tr.english_ready}`;
-      const showingTranslation = layerMode === 'hindi' || layerMode === 'english';
+      const hinglishReady = tr.hinglish_ready || 0;
+      const progressKey = `${tr.status}|${hinglishReady}|${tr.hindi_ready}|${tr.english_ready}`;
+      const showingTranslation = layerMode === 'hinglish' || layerMode === 'hindi' || layerMode === 'english';
       if (showingTranslation && progressKey !== STATE.translationProgressKey) {
         const container = document.getElementById('transcript-turns-container');
         const prevScroll = container ? container.scrollTop : 0;
@@ -1022,7 +1024,7 @@ function generateTranscriptTranslation() {
         showToast(body.detail || 'Could not start translation', 'error');
         return;
       }
-      showToast('Generating Hindi and English transcripts...', 'success');
+      showToast('Generating Hinglish, Hindi and English transcripts...', 'success');
       setTimeout(() => loadResultsTranscript(mid), 1500);
     })
     .catch(err => showToast(`Failed to start translation: ${err.message || err}`, 'error'));
@@ -1103,7 +1105,7 @@ function setTranscriptViewMode(mode) {
 
 function setTranscriptLayerMode(mode) {
   STATE.transcriptLayerMode = mode;
-  ['enhanced', 'hindi', 'english', 'raw'].forEach(m => {
+  ['hinglish', 'hindi', 'english'].forEach(m => {
     const b = document.getElementById(`btn-transcript-layer-${m}`);
     if (b) b.classList.toggle('active', m === mode);
   });
@@ -1123,7 +1125,7 @@ function renderTranscriptCurrentMode() {
   }
 
   const isRawMode = STATE.transcriptLayerMode === 'raw';
-  const isTranslatedMode = STATE.transcriptLayerMode === 'hindi' || STATE.transcriptLayerMode === 'english';
+  const isTranslatedMode = STATE.transcriptLayerMode === 'hinglish' || STATE.transcriptLayerMode === 'hindi' || STATE.transcriptLayerMode === 'english';
 
   if (STATE.transcriptViewMode === 'consolidated') {
     // Group all statements by speaker (SPEAKER 1, SPEAKER 2, etc.)

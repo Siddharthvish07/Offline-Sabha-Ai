@@ -65,6 +65,7 @@ def migrate_missing_columns():
         ("speaker_transcripts", "correction_notes", "TEXT"),
         ("speaker_transcripts", "text_hi", "TEXT"),
         ("speaker_transcripts", "text_en", "TEXT"),
+        ("speaker_transcripts", "text_hinglish", "TEXT"),
         ("meetings", "translation_status", "VARCHAR(30) DEFAULT 'NOT_STARTED'"),
     ]
     # Create new tables if not yet in DB (qwen_retry_attempts added in v2.5)
